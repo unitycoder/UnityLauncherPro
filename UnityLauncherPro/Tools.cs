@@ -1955,6 +1955,21 @@ namespace UnityLauncherPro
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Unity", "Editor");
         }
 
+        public static string GetEditorLogsFolderForProject(Project proj)
+        {
+            // if version is 6000.5 or higher, then log file is in Proj/Logs, otherwise in Appdata/LocalLow
+            if (proj.Version != null && Tools.IsVersionAtLeast(proj.Version, "6000.5") == true)
+            {
+                var logFolder = Path.Combine(proj.Path, "Logs");
+                return logFolder;
+            }
+            else
+            {
+                var logFolder = Tools.GetGlobalEditorLogsFolder();
+                return logFolder;
+            }
+        }
+
         public static void OpenEditorLogForProject(Project proj)
         {
             // if version is 6000.5 or higher, then log file is in Proj/Logs, otherwise in Appdata/LocalLow
@@ -3293,14 +3308,14 @@ public static class UnityLauncherProTools
             }
         }
 
-        internal static bool IsVersionAtLeast(string version, string v)
+        internal static bool IsVersionAtLeast(string version, string minimumVersion)
         {
-            if (string.IsNullOrEmpty(version) || string.IsNullOrEmpty(v)) return false;
+            if (string.IsNullOrEmpty(version) || string.IsNullOrEmpty(minimumVersion)) return false;
 
             try
             {
                 var versionParts = version.Split('.');
-                var vParts = v.Split('.');
+                var minimumParts = minimumVersion.Split('.');
 
                 int versionMajor = 0;
                 int vMajor = 0;
@@ -3314,11 +3329,11 @@ public static class UnityLauncherProTools
                     int.TryParse(versionParts[0].Substring(0, i), out versionMajor);
                 }
 
-                if (vParts.Length > 0)
+                if (minimumParts.Length > 0)
                 {
                     int i = 0;
-                    while (i < vParts[0].Length && char.IsDigit(vParts[0][i])) i++;
-                    int.TryParse(vParts[0].Substring(0, i), out vMajor);
+                    while (i < minimumParts[0].Length && char.IsDigit(minimumParts[0][i])) i++;
+                    int.TryParse(minimumParts[0].Substring(0, i), out vMajor);
                 }
 
                 if (versionMajor != vMajor)
@@ -3333,11 +3348,11 @@ public static class UnityLauncherProTools
                     int.TryParse(versionParts[1].Substring(0, i), out versionMinor);
                 }
 
-                if (vParts.Length > 1)
+                if (minimumParts.Length > 1)
                 {
                     int i = 0;
-                    while (i < vParts[1].Length && char.IsDigit(vParts[1][i])) i++;
-                    int.TryParse(vParts[1].Substring(0, i), out vMinor);
+                    while (i < minimumParts[1].Length && char.IsDigit(minimumParts[1][i])) i++;
+                    int.TryParse(minimumParts[1].Substring(0, i), out vMinor);
                 }
 
                 return versionMinor >= vMinor;

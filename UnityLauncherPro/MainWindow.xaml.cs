@@ -1592,28 +1592,24 @@ namespace UnityLauncherPro
         private void BtnOpenEditorLogsFolder_Click(object sender, RoutedEventArgs e)
         {
             var proj = ProcessHandler.GetSingleRunning();
-            if (proj != null && Tools.IsVersionAtLeast(proj.Version, "6000.5"))
+            if (proj == null)
             {
-                var logFolder = Path.Combine(proj.Path, "Logs");
-                if (Directory.Exists(logFolder))
-                {
-                    Tools.LaunchExplorer(logFolder);
-                    return;
-                }
+                SetStatus("No running Unity Editor found..");
+                return;
             }
 
-            var globalLogFolder = Tools.GetGlobalEditorLogsFolder();
-            if (Directory.Exists(globalLogFolder))
+            var LogFolder = Tools.GetEditorLogsFolderForProject(proj);
+            if (Directory.Exists(LogFolder))
             {
-                if (Tools.LaunchExplorer(globalLogFolder) == false)
+                if (Tools.LaunchExplorer(LogFolder) == false)
                 {
-                    Console.WriteLine("Cannot open folder.." + globalLogFolder);
-                    SetStatus("Cannot open folder: " + globalLogFolder);
+                    Console.WriteLine("Cannot open folder.." + LogFolder);
+                    SetStatus("Cannot open folder: " + LogFolder);
                 }
             }
             else
             {
-                SetStatus("Folder does not exist: " + globalLogFolder);
+                SetStatus("Folder does not exist: " + LogFolder);
             }
         }
 
@@ -2360,16 +2356,16 @@ namespace UnityLauncherPro
 
         private void GridRecent_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-                var proj = GetSelectedProject();
-                if (proj != null)
-                {
-                    var proc = ProcessHandler.Get(proj.Path);
-                    menuItemKillProcess.IsEnabled = proc != null;
-                }
-                else
-                {
-                    menuItemKillProcess.IsEnabled = false;
-                }
+            var proj = GetSelectedProject();
+            if (proj != null)
+            {
+                var proc = ProcessHandler.Get(proj.Path);
+                menuItemKillProcess.IsEnabled = proc != null;
+            }
+            else
+            {
+                menuItemKillProcess.IsEnabled = false;
+            }
         }
 
         private void GridUnitys_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -2417,8 +2413,28 @@ namespace UnityLauncherPro
             btnPrevBuildReport.IsEnabled = false;
             btnNextBuildReport.IsEnabled = false;
 
-            var logFile = Path.Combine(Tools.GetGlobalEditorLogsFolder(), "Editor.log");
-            if (File.Exists(logFile) == false) return;
+            string logFile = null;
+
+            // for 6000.5 and later, get from project
+            if (Tools.IsVersionAtLeast(preferredVersion, "6000.5"))
+            {
+
+                var proj = ProcessHandler.GetSingleRunning();
+                if (proj == null)
+                {
+                    SetStatus("No running Unity Editor found..");
+                    return;
+                }
+
+                logFile = Path.Combine(Tools.GetEditorLogsFolderForProject(proj), "Editor.log");
+                if (File.Exists(logFile) == false) return;
+            }
+            else
+            {
+                // for older versions, get from appdata
+                logFile = Path.Combine(Tools.GetGlobalEditorLogsFolder(), "Editor.log");
+                if (File.Exists(logFile) == false) return;
+            }
 
             BuildReport singleReport = null;// new BuildReport();
 
@@ -4264,31 +4280,26 @@ namespace UnityLauncherPro
             {
                 case Key.Return: // open selected project
                     var proj = GetSelectedProject();
+                    if (proj == null)
+                    {
+                        gridRecent.SelectedIndex = 0;
+                        proj = GetSelectedProject();
+                    }
+
                     var proc = Tools.LaunchProject(proj);
-                    //ProcessHandler.Add(proj, proc);
                     break;
                 case Key.Tab:
                 case Key.Up:
-                    //Tools.SetFocusToGrid(gridRecent);
                     var currentIndex = gridRecent.SelectedIndex - 1;
-                    //Console.WriteLine(currentIndex);
                     if (currentIndex < 0) currentIndex = gridRecent.Items.Count - 1;
                     gridRecent.SelectedIndex = currentIndex;
                     e.Handled = true;
                     break;
                 case Key.Down:
-                    // TODO move to 2nd row if first is already selected
-                    //if (GetSelectedProjectIndex() == 0)
-                    //{
-                    //    Tools.SetFocusToGrid(gridRecent, 1);
-                    //}
-                    //else
-                    //{
-                    //Tools.SetFocusToGrid(gridRecent);
-                    //                    }
-
                     // if in searchbox, then move selected index up or down
-                    gridRecent.SelectedIndex = ++gridRecent.SelectedIndex % gridRecent.Items.Count;
+                    //gridRecent.SelectedIndex = ++gridRecent.SelectedIndex % gridRecent.Items.Count;
+                    // no, pick first row
+                    gridRecent.SelectedIndex = 0;
                     e.Handled = true; // to stay in first row
                     break;
                 default:
